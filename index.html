@@ -1,15 +1,32 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Knitting Engineering Calculator — คู่มือสูตรวิศวกรรมสิ่งทอ</title>
-<meta name="description" content="290 textile engineering formulas in 8 volumes — yarn, knitting, weaving, dyeing, QC, planning, maintenance, costing. Live calculator + theory + worked examples.">
+<title>Knitting Engineering Calculator — 290 Textile Formulas, Bilingual TH/EN</title>
+<meta name="description" content="Premium textile engineering calculator: 290 formulas across 8 volumes (yarn, knitting, weaving, dyeing, QC, planning, maintenance, costing). Live calculation, theory, worked examples. TH/EN.">
+<meta name="theme-color" content="#6366f1">
+<meta property="og:title" content="Knitting Engineering Calculator">
+<meta property="og:description" content="290 textile formulas in 8 volumes — bilingual, live calculator.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script>
+  // Apply saved theme before paint to avoid flash
+  (function(){
+    try{
+      var t = localStorage.getItem("kc-theme");
+      if(!t) t = "dark";
+      document.documentElement.setAttribute("data-theme", t);
+    }catch(e){}
+  })();
+</script>
 </head>
 <body>
-<noscript style="padding:40px;text-align:center;color:#fff;background:#0f172a">
-  เว็บนี้ต้องเปิด JavaScript / This site requires JavaScript.
+<noscript style="padding:40px;text-align:center;color:#fff;background:#0a0e1a">
+  This site requires JavaScript · เว็บนี้ต้องเปิด JavaScript
 </noscript>
 <script src="data/v1-yarn.js"></script>
 <script src="data/v2-knitting.js"></script>

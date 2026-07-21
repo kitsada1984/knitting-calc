@@ -1,86 +1,122 @@
 /* ============================================================
-   Knitting Engineering Calculator — Hash Router + Render
-   Routes:
-     #/                  → Home (8 การ์ดเล่ม)
-     #/vol/1             → Volume intro + รายการสูตร
-     #/vol/1/y1.1        → หน้าสูตร (Theory + Calc + Example + UseCase)
-     #/glossary          → Glossary A-Z พร้อมค้นหา
-     #/about             → เกี่ยวกับ
+   Knitting Engineering Calculator — Router + Premium UI
+   Routes: #/ · #/vol/:n · #/vol/:n/:id · #/glossary · #/about
    ============================================================ */
 const VOLUMES = [VOL1, VOL2, VOL3, VOL4, VOL5, VOL6, VOL7, VOL8];
 let lang = localStorage.getItem("kc-lang") || "th";
 
 /* ---------- Helpers ---------- */
-const L = (obj) => (obj ? (obj[lang] ?? "") : "");
+const L = (o) => (o ? (o[lang] ?? "") : "");
 const fmt = (n) => {
   if (typeof n === "string") return n;
   if (!isFinite(n)) return "—";
   return Math.abs(n) >= 10000 || (Math.abs(n) > 0 && Math.abs(n) < 0.01)
-    ? n.toExponential(3)
-    : parseFloat(n.toFixed(4)).toString();
+    ? n.toExponential(3) : parseFloat(n.toFixed(4)).toString();
 };
-const fmtEq = (eq) =>
-  eq
-    .replace(/\b(Ne|Tex|Den|Nm|Dtex|GSM|TPI|TPM|RPM|PPI|EPI|MLR|CPC|WPC|CV|SD|CM|EOQ|EPQ|FOB|COGS|COGM|BEP|ROI|OEE|MTBF|MTTR|MDT|WIP|WPU|SPU|CSP|DPMO|Cp|Cpk|CMC|IR|MI|OF|DR|SL|DT|MC|PV|UV|PB|TP|αₘ)\b/g, '<span class="var">$&</span>')
-    .replace(/[÷×−+√πΣΔ]/g, '<span class="op">$&</span>')
-    .replace(/\^/g, '<span class="op">^</span>');
-
+const fmtEq = (eq) => eq
+  .replace(/\b(Ne|Tex|Den|Nm|Dtex|GSM|TPI|TPM|RPM|PPI|EPI|MLR|CPC|WPC|CV|SD|CM|EOQ|EPQ|FOB|COGS|COGM|BEP|ROI|OEE|MTBF|MTTR|MDT|WIP|WPU|SPU|CSP|DPMO|Cp|Cpk|CMC|IR|MI|OF|DR|SL|DT|MC|PV|UV|PB|TP|αₘ)\b/g, '<span class="var">$&</span>')
+  .replace(/[÷×−+√πΣΔ]/g, '<span class="op">$&</span>')
+  .replace(/\^/g, '<span class="op">^</span>');
 const esc = (s) => (s ?? "").toString().replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
 
-function setLang(l) {
-  lang = l;
-  localStorage.setItem("kc-lang", l);
+const ICONS = {
+  theory:"📖", calc:"🧮", example:"✏️", usecase:"💡",
+  search:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`,
+  sun:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`,
+  moon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+  arrow:`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 5l7 7-7 7"/></svg>`,
+  back:`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>`
+};
+
+function setLang(l){ lang = l; localStorage.setItem("kc-lang", l); router(); }
+function setTheme(t){
+  document.documentElement.setAttribute("data-theme", t);
+  localStorage.setItem("kc-theme", t);
   router();
 }
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute("data-theme") || "dark";
+  setTheme(cur === "dark" ? "light" : "dark");
+}
 
-/* ---------- Find helpers ---------- */
+/* ---------- Finders ---------- */
 const findVol = (n) => VOLUMES.find((v) => String(v.n) === String(n));
 const findFormula = (vol, id) => vol.formulas.find((f) => f.id === id);
 
-/* ---------- Layout: shell ---------- */
+/* ---------- Shell ---------- */
 function shell(inner) {
+  const curTheme = document.documentElement.getAttribute("data-theme") || "dark";
   const langBtn = (l, label) =>
     `<button class="lang-btn${lang===l?" active":""}" onclick="setLang('${l}')">${label}</button>`;
   document.body.innerHTML = `
     <header class="topbar">
-      <a href="#/" class="brand">🧶 <span>Knitting Engineering Calc</span></a>
+      <a href="#/" class="brand"><span class="logo">🧶</span><span>Knitting Calc</span></a>
       <nav class="topnav">
         <a href="#/">หน้าแรก</a>
         <a href="#/glossary">Glossary</a>
         <a href="#/about">เกี่ยวกับ</a>
       </nav>
-      <div class="lang">${langBtn('th','TH')} ${langBtn('en','EN')}</div>
+      <div class="topbar-right">
+        <div class="lang">${langBtn('th','TH')}${langBtn('en','EN')}</div>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">${curTheme==='dark'?ICONS.sun:ICONS.moon}</button>
+        <a class="btn-cta" href="https://github.com/kitsada1984/knitting-calc" target="_blank" rel="noopener">GitHub ${ICONS.arrow}</a>
+      </div>
     </header>
     <main id="app">${inner}</main>
-    <footer class="foot">© ${new Date().getFullYear()} Knitting Engineering Calculator · 290 formulas · 8 volumes</footer>`;
+    <footer class="foot">
+      <div>© ${new Date().getFullYear()} Knitting Engineering Calculator · 290 formulas · 8 volumes · <a href="#/about">About</a></div>
+    </footer>`;
   window.scrollTo(0, 0);
 }
 
 /* ---------- Home ---------- */
 function viewHome() {
   const total = VOLUMES.reduce((s, v) => s + v.formulas.length, 0);
+  const totalTheory = VOLUMES.reduce((s, v) => s + v.formulas.filter(f=>f.theory).length, 0);
   const cards = VOLUMES.map((v) => `
-    <a class="vol-card" href="#/vol/${v.n}">
-      <div class="vol-num">${v.n}</div>
-      <div class="vol-body">
-        <h3>${L(v.title)}</h3>
-        <p class="vol-en">${v.title.en}</p>
-        <p class="vol-desc">${L(v.desc)}</p>
-        <span class="vol-count">${v.formulas.length} formulas →</span>
+    <a class="vol-card" data-vol="${v.n}" href="#/vol/${v.n}">
+      <div class="vol-head">
+        <div class="vol-num">${v.n}</div>
+        <div class="vol-count-pill">${v.formulas.length} formulas</div>
       </div>
+      <h3>${L(v.title)}</h3>
+      <p class="vol-en">${v.title.en}</p>
+      <p class="vol-desc">${L(v.desc)}</p>
+      <span class="vol-link">ดูสูตรทั้งหมด ${ICONS.arrow}</span>
     </a>`).join("");
+
   shell(`
     <section class="hero">
-      <h1>คู่มือสูตรวิศวกรรมสิ่งทอ</h1>
-      <p class="hero-sub">Knitting Engineering Formula Handbook · ${total} formulas in ${VOLUMES.length} volumes</p>
+      <div class="badge-hero"><span class="dot"></span> ${total} formulas · ${VOLUMES.length} volumes · TH/EN</div>
+      <h1>คู่มือสูตร<br><span class="grad">วิศวกรรมสิ่งทอ</span></h1>
+      <p class="hero-sub">Textile engineering handbook for knitting, weaving & dyeing mills — live calculator with theory, worked examples, and real-world use cases.</p>
       <div class="search-big">
-        <input id="globalSearch" placeholder="🔍 ค้นหาสูตร / search formula..." autocomplete="off">
+        <span class="icon">${ICONS.search}</span>
+        <input id="globalSearch" placeholder="ค้นหาสูตร เช่น GSM, TPI, yarn count..." autocomplete="off">
+        <span class="search-shortcut">/</span>
       </div>
       <div id="searchResults"></div>
     </section>
+
+    <div class="stats-strip">
+      <div class="stat"><div class="stat-num">${total}</div><div class="stat-label">Formulas</div></div>
+      <div class="stat"><div class="stat-num">${VOLUMES.length}</div><div class="stat-label">Volumes</div></div>
+      <div class="stat"><div class="stat-num">${totalTheory}</div><div class="stat-label">With Theory</div></div>
+      <div class="stat"><div class="stat-num">${GLOSSARY.length}</div><div class="stat-label">Glossary Terms</div></div>
+    </div>
+
+    <div class="section-head">
+      <h2>8 เล่ม / Volumes</h2>
+      <p>เลือกเล่มเพื่อดูสูตรทั้งหมด</p>
+    </div>
     <section class="vol-grid">${cards}</section>
   `);
-  document.getElementById("globalSearch").addEventListener("input", globalSearch);
+
+  const s = document.getElementById("globalSearch");
+  s.addEventListener("input", globalSearch);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && document.activeElement !== s) { e.preventDefault(); s.focus(); }
+  });
 }
 
 function globalSearch(e) {
@@ -88,16 +124,14 @@ function globalSearch(e) {
   const box = document.getElementById("searchResults");
   if (!q) { box.innerHTML = ""; return; }
   const hits = [];
-  VOLUMES.forEach((v) => {
-    v.formulas.forEach((f) => {
-      const text = (L(f.name) + " " + f.name.en + " " + L(f.desc) + " " + f.id).toLowerCase();
-      if (text.includes(q)) hits.push({ v, f });
-    });
-  });
+  VOLUMES.forEach((v) => v.formulas.forEach((f) => {
+    const text = (L(f.name) + " " + f.name.en + " " + L(f.desc) + " " + f.id).toLowerCase();
+    if (text.includes(q)) hits.push({ v, f });
+  }));
   box.innerHTML = hits.length === 0
     ? `<p class="empty">ไม่พบสูตรที่ตรงกับ "${esc(q)}"</p>`
-    : `<h3>พบ ${hits.length} สูตร</h3>` + hits.map(({v,f}) =>
-      `<a class="search-item" href="#/vol/${v.n}/${f.id}"><b>${f.id}</b> · ${L(f.name)} <span class="muted">(${L(v.title)})</span></a>`
+    : `<h3>${hits.length} results</h3>` + hits.map(({v,f}) =>
+      `<a class="search-item" href="#/vol/${v.n}/${f.id}"><span class="f-id">${f.id}</span><span>${L(f.name)}</span><span class="muted">${L(v.title)}</span></a>`
     ).join("");
 }
 
@@ -112,15 +146,15 @@ function viewVol(n) {
       <span class="f-en">${f.name.en}</span>
     </a>`).join("");
   shell(`
-    <a class="back" href="#/">← หน้าแรก</a>
-    <div class="vol-head">
-      <div class="vol-badge">Vol ${v.n}</div>
+    <a class="back" href="#/">${ICONS.back} หน้าแรก</a>
+    <div class="vol-head-page">
+      <span class="vol-badge">Volume ${v.n}</span>
       <h1>${L(v.title)}</h1>
       <p class="vol-en">${v.title.en}</p>
       <p class="vol-desc">${L(v.desc)}</p>
       ${v.intro ? `<div class="intro">${L(v.intro)}</div>` : ""}
     </div>
-    <h2 class="sec-title">สูตรทั้งหมด (${v.formulas.length})</h2>
+    <h2 class="sec-title">ทั้งหมด ${v.formulas.length} สูตร</h2>
     <div class="formula-list">${list}</div>
   `);
 }
@@ -140,7 +174,7 @@ function viewFormula(n, fid) {
 
   const theoryBlock = f.theory ? `
     <section class="block theory">
-      <h2>📖 ทฤษฎี / Theory</h2>
+      <h2><span class="ico">${ICONS.theory}</span> ทฤษฎี / Theory</h2>
       <p>${L(f.theory)}</p>
     </section>` : "";
 
@@ -150,10 +184,10 @@ function viewFormula(n, fid) {
     const steps = (f.example.steps || []).map((s) => `<li>${esc(s)}</li>`).join("");
     return `
       <section class="block example">
-        <h2>✏️ ตัวอย่างคำนวณ / Worked Example</h2>
-        <p class="ex-given"><b>Given:</b></p>
+        <h2><span class="ico">${ICONS.example}</span> ตัวอย่างคำนวณ / Worked Example</h2>
+        <p class="ex-given">Given</p>
         <ul>${given}</ul>
-        <p class="ex-steps"><b>Steps:</b></p>
+        <p class="ex-steps">Steps</p>
         <ol>${steps}</ol>
         <div class="ex-answer"><b>Answer:</b> ${esc(f.example.answer)}</div>
       </section>`;
@@ -161,15 +195,15 @@ function viewFormula(n, fid) {
 
   const useCaseBlock = f.useCase ? `
     <section class="block usecase">
-      <h2>💡 เคสการใช้งาน / Use Case</h2>
+      <h2><span class="ico">${ICONS.usecase}</span> เคสการใช้งาน / Use Case</h2>
       <p>${L(f.useCase)}</p>
     </section>` : "";
 
   const notesBlock = f.notes && (L(f.notes) || f.notes.en) ? `
-    <div class="note-inline"><b>Note:</b> ${L(f.notes)} ${f.notes.en && lang==="en" ? f.notes.en : ""}</div>` : "";
+    <div class="note-inline"><b>Note:</b> ${L(f.notes)} ${lang==="en" && f.notes.en ? f.notes.en : ""}</div>` : "";
 
   shell(`
-    <a class="back" href="#/vol/${v.n}">← ${L(v.title)}</a>
+    <a class="back" href="#/vol/${v.n}">${ICONS.back} ${L(v.title)}</a>
     <div class="formula-head">
       <span class="f-id-big">${f.id}</span>
       <h1>${L(f.name)}</h1>
@@ -180,7 +214,7 @@ function viewFormula(n, fid) {
     ${theoryBlock}
 
     <section class="block calc">
-      <h2>🧮 เครื่องคำนวณ / Calculator</h2>
+      <h2><span class="ico">${ICONS.calc}</span> เครื่องคำนวณ / Calculator</h2>
       <div class="formula-eq">${fmtEq(f.eq)}</div>
       <div class="inputs">${inputsHTML}</div>
       <button class="calc-btn">คำนวณ / Calculate</button>
@@ -196,21 +230,18 @@ function viewFormula(n, fid) {
     ${useCaseBlock}
 
     <nav class="formula-nav">
-      <a class="back-btn" id="prevBtn">← สูตรก่อนหน้า</a>
-      <a class="next-btn" id="nextBtn">สูตรถัดไป →</a>
+      <a class="back-btn" id="prevBtn">${ICONS.back}</a>
+      <a class="next-btn" id="nextBtn"></a>
     </nav>
   `);
 
-  // Wire calculator
+  // Calculator wiring
   const compute = () => {
     const inputs = {};
-    document.querySelectorAll("input[data-key]").forEach((el) => {
-      inputs[el.dataset.key] = parseFloat(el.value) || 0;
-    });
+    document.querySelectorAll("input[data-key]").forEach((el) => { inputs[el.dataset.key] = parseFloat(el.value) || 0; });
     try {
       const res = f.calc(inputs);
-      const valEl = document.getElementById("result-value");
-      valEl.textContent = fmt(res);
+      document.getElementById("result-value").textContent = fmt(res);
       document.getElementById("result").classList.toggle("warn", typeof res === "number" && res < 0);
     } catch (e) {
       document.getElementById("result-value").textContent = "error";
@@ -226,9 +257,9 @@ function viewFormula(n, fid) {
   const next = v.formulas[idx + 1];
   const prevBtn = document.getElementById("prevBtn");
   const nextBtn = document.getElementById("nextBtn");
-  if (prev) { prevBtn.href = `#/vol/${v.n}/${prev.id}`; prevBtn.textContent = `← ${prev.id} ${L(prev.name)}`; }
+  if (prev) { prevBtn.href = `#/vol/${v.n}/${prev.id}`; prevBtn.innerHTML = `${ICONS.back} <strong>${prev.id}</strong> ${L(prev.name)}`; }
   else prevBtn.style.visibility = "hidden";
-  if (next) { nextBtn.href = `#/vol/${v.n}/${next.id}`; nextBtn.textContent = `${next.id} ${L(next.name)} →`; }
+  if (next) { nextBtn.href = `#/vol/${v.n}/${next.id}`; nextBtn.innerHTML = `<strong>${next.id}</strong> ${L(next.name)} ${ICONS.arrow}`; }
   else nextBtn.style.visibility = "hidden";
 }
 
@@ -237,14 +268,18 @@ function viewGlossary() {
   const cats = [...new Set(GLOSSARY.map((g) => g.cat))].sort();
   const catLabels = {
     yarn:"เส้นด้าย", knitting:"ถัก", weaving:"ทอ", dyeing:"ย้อม/ฟินิช",
-    qc:"QC", planning:"แผนการผลิต", maint:"บำรุงรักษา", costing:"ต้นทุน", general:"ทั่วไป"
+    qc:"QC", planning:"แผนผลิต", maint:"บำรุงรักษา", costing:"ต้นทุน", general:"ทั่วไป"
   };
   shell(`
-    <a class="back" href="#/">← หน้าแรก</a>
-    <h1>📖 Glossary คำศัพท์</h1>
-    <p class="muted">${GLOSSARY.length} terms · bilingual TH-EN</p>
+    <a class="back" href="#/">${ICONS.back} หน้าแรก</a>
+    <div class="vol-head-page">
+      <span class="vol-badge">Reference</span>
+      <h1>Glossary คำศัพท์</h1>
+      <p class="vol-en">Textile engineering terms · bilingual</p>
+      <p class="vol-desc">${GLOSSARY.length} terms across 9 categories</p>
+    </div>
     <div class="gloss-controls">
-      <input id="glossSearch" placeholder="🔍 ค้นหาคำ..." autocomplete="off">
+      <input id="glossSearch" placeholder="${ICONS.search} ค้นหาคำ..." autocomplete="off">
       <select id="glossCat">
         <option value="">— ทุกหมวด —</option>
         ${cats.map((c) => `<option value="${c}">${catLabels[c]||c} / ${c}</option>`).join("")}
@@ -266,7 +301,7 @@ function viewGlossary() {
           <div class="g-term">${esc(g.term)} ${g.abbr ? `<span class="g-abbr">${esc(g.abbr)}</span>` : ""}</div>
           <div class="g-th">${esc(g.th)}</div>
           <div class="g-en">${esc(g.en)}</div>
-          <div class="g-cat">${catLabels[g.cat] || g.cat}</div>
+          <span class="g-cat">${catLabels[g.cat] || g.cat}</span>
         </div>`).join("");
   };
   document.getElementById("glossSearch").addEventListener("input", render);
@@ -278,22 +313,28 @@ function viewGlossary() {
 function viewAbout() {
   const total = VOLUMES.reduce((s, v) => s + v.formulas.length, 0);
   shell(`
-    <a class="back" href="#/">← หน้าแรก</a>
-    <h1>เกี่ยวกับ / About</h1>
-    <div class="about">
-      <p><b>Knitting Engineering Calculator</b> — คู่มือสูตรวิศวกรรมสิ่งทอสำหรับโรงงานถัก-ทอ-ย้อม ครอบคลุม ${total} สูตรใน ${VOLUMES.length} เล่ม</p>
-      <h3>เนื้อหาแต่ละสูตรประกอบด้วย</h3>
-      <ul>
-        <li>📖 <b>Theory</b> — ทฤษฎี ที่มาของสูตร</li>
-        <li>🧮 <b>Calculator</b> — ใส่ค่า คำนวณสดทันที</li>
-        <li>✏️ <b>Worked Example</b> — ตัวอย่างคำนวณทีละขั้น</li>
-        <li>💡 <b>Use Case</b> — เคสการใช้งานจริงในโรงงาน</li>
-      </ul>
-      <h3>8 เล่ม</h3>
-      <ol>${VOLUMES.map((v) => `<li>${L(v.title)} — ${v.formulas.length} สูตร</li>`).join("")}</ol>
-      <h3>เทคโนโลยี</h3>
-      <p>HTML/CSS/JS ล้วน ไม่ต้อง server, รองรับมือถือ, พิมพ์เป็นคู่มือได้</p>
-      <p class="muted">Note: เล่มที่ 1 (Yarn Engineering) มีเนื้อหาครบ 4 ส่วนแล้ว เล่ม 2–8 จะเติมทีละเล่ม</p>
+    <a class="back" href="#/">${ICONS.back} หน้าแรก</a>
+    <div class="about-wrap">
+      <div class="vol-head-page" style="text-align:center;border:none;padding-bottom:0">
+        <span class="vol-badge">About</span>
+        <h1>เกี่ยวกับโปรเจกต์</h1>
+      </div>
+      <div class="about">
+        <h3>Mission</h3>
+        <p>คู่มือสูตรวิศวกรรมสิ่งทอครบวงจรสำหรับโรงงานถัก-ทอ-ย้อม ครอบคลุม <b>${total} สูตร</b> ใน <b>${VOLUMES.length} เล่ม</b> ออกแบบให้ใช้งานได้ทันทีบนเบราว์เซอร์ ไม่ต้องติดตั้ง ไม่ต้อง login</p>
+        <h3>What's in each formula</h3>
+        <ul>
+          <li>📖 <b>Theory</b> — ที่มา/หลักการ ของสูตร</li>
+          <li>🧮 <b>Calculator</b> — ใส่ค่า คำนวณสดทันที</li>
+          <li>✏️ <b>Worked Example</b> — ตัวอย่างคำนวณทีละขั้น</li>
+          <li>💡 <b>Use Case</b> — เคสการใช้งานจริงในโรงงาน</li>
+        </ul>
+        <h3>Volumes</h3>
+        <ol>${VOLUMES.map((v) => `<li><b>${L(v.title)}</b> — ${v.formulas.length} formulas</li>`).join("")}</ol>
+        <h3>Technology</h3>
+        <p>HTML · CSS · JavaScript ล้วน · ไม่มี framework · รองรับ Dark/Light mode · Responsive · WCAG-friendly · Print-friendly · SEO-ready</p>
+        <p style="color:var(--text-4);font-size:13px;font-style:italic">Status: Vol 1 (Yarn Engineering) มีเนื้อหาครบทั้ง 4 ส่วน แล้ว — เล่ม 2–8 จะเติมทีละเล่ม</p>
+      </div>
     </div>
   `);
 }
@@ -312,7 +353,7 @@ function viewNotFound() {
 /* ---------- Router ---------- */
 function router() {
   const hash = location.hash.replace(/^#/, "") || "/";
-  const parts = hash.split("/").filter(Boolean); // ["vol","1","y1.1"]
+  const parts = hash.split("/").filter(Boolean);
   if (parts.length === 0) return viewHome();
   if (parts[0] === "vol") {
     if (parts.length === 1) return viewHome();
