@@ -53,6 +53,7 @@ function shell(inner) {
       <a href="#/" class="brand"><span class="logo">🧶</span><span>Knitting Calc</span></a>
       <nav class="topnav">
         <a href="#/">หน้าแรก</a>
+        <a href="#/learn">เรียนรู้</a>
         <a href="#/glossary">Glossary</a>
         <a href="#/about">เกี่ยวกับ</a>
       </nav>
@@ -101,9 +102,29 @@ function viewHome() {
     <div class="stats-strip">
       <div class="stat"><div class="stat-num">${total}</div><div class="stat-label">Formulas</div></div>
       <div class="stat"><div class="stat-num">${VOLUMES.length}</div><div class="stat-label">Volumes</div></div>
-      <div class="stat"><div class="stat-num">${totalTheory}</div><div class="stat-label">With Theory</div></div>
+      <a class="stat stat-link" href="#/learn"><div class="stat-num">${(ARTICLES||[]).length}</div><div class="stat-label">Articles</div></a>
       <div class="stat"><div class="stat-num">${GLOSSARY.length}</div><div class="stat-label">Glossary Terms</div></div>
     </div>
+
+    <div class="section-head">
+      <h2>📚 เรียนรู้ / Learn</h2>
+      <a href="#/learn" style="color:var(--text-3);font-size:14px">ดูทั้งหมด →</a>
+    </div>
+    <section class="learn-preview">
+      ${(ARTICLES||[]).slice(0,3).map((a) => {
+        const c = ARTICLE_CATS[a.category] || {th:"",color:"var(--primary-500)"};
+        return `<a class="article-card cat-${a.category}" href="#/article/${a.id}" style="--cat-color:${c.color}">
+          <div class="art-cover"></div>
+          <div class="art-body">
+            <span class="art-cat">${L(c)}</span>
+            <h3>${L(a.title)}</h3>
+            <p class="art-en">${a.title.en}</p>
+            <p class="art-excerpt">${L(a.excerpt)}</p>
+            <div class="art-meta"><span>⏱ ${a.readTime} min</span></div>
+          </div>
+        </a>`;
+      }).join("")}
+    </section>
 
     <div class="section-head">
       <h2>8 เล่ม / Volumes</h2>
@@ -350,6 +371,144 @@ function viewNotFound() {
   `);
 }
 
+/* ============================================================
+   LEARN / ARTICLES
+   ============================================================ */
+const ARTICLE_CATS = {
+  fibres:   {th:"เส้นใย",        en:"Fibres",        color:"var(--cat-yarn)"},
+  process:  {th:"กระบวนการผลิต", en:"Process",       color:"var(--cat-dye)"},
+  fabrics:  {th:"ประเภทผ้า",     en:"Fabric Types",  color:"var(--cat-knit)"},
+  testing:  {th:"การทดสอบ",      en:"Testing & QC",  color:"var(--cat-qc)"}
+};
+const findArticle = (id) => (ARTICLES || []).find((a) => a.id === id);
+const findFormulaById = (fid) => {
+  for (const v of VOLUMES) {
+    const f = v.formulas.find((x) => x.id === fid);
+    if (f) return { v, f };
+  }
+  return null;
+};
+
+function viewLearn() {
+  const total = (ARTICLES || []).length;
+  const counts = {};
+  (ARTICLES || []).forEach((a) => { counts[a.category] = (counts[a.category] || 0) + 1; });
+
+  shell(`
+    <a class="back" href="#/">${ICONS.back} หน้าแรก</a>
+    <div class="vol-head-page">
+      <span class="vol-badge">Learn</span>
+      <h1>เรียนรู้วิศวกรรมสิ่งทอ</h1>
+      <p class="vol-en">Textile engineering knowledge base · bilingual</p>
+      <p class="vol-desc">${total} articles across ${Object.keys(ARTICLE_CATS).length} topics — fundamentals, processes, fabrics, and testing.</p>
+    </div>
+
+    <div class="gloss-controls">
+      <input id="learnSearch" placeholder="${ICONS.search.replace(/<svg[^>]*>|<\/svg>/g,'').trim()} ค้นหาบทความ..." autocomplete="off">
+      <select id="learnCat">
+        <option value="">— ทุกหมวด —</option>
+        ${Object.entries(ARTICLE_CATS).map(([k,c]) =>
+          `<option value="${k}">${c.th} / ${c.en} (${counts[k]||0})</option>`).join("")}
+      </select>
+    </div>
+    <div id="learnList" class="article-grid"></div>
+  `);
+
+  const render = () => {
+    const q = (document.getElementById("learnSearch").value || "").toLowerCase().trim();
+    const cat = document.getElementById("learnCat").value;
+    const filtered = (ARTICLES || [])
+      .filter((a) => !cat || a.category === cat)
+      .filter((a) => !q || (L(a.title)+" "+a.title.en+" "+L(a.excerpt)+" "+a.tags.join(" ")).toLowerCase().includes(q));
+    document.getElementById("learnList").innerHTML = filtered.length === 0
+      ? `<p class="empty">ไม่พบบทความที่ตรง</p>`
+      : filtered.map((a) => {
+        const c = ARTICLE_CATS[a.category] || {th:"",en:"",color:"var(--primary-500)"};
+        return `
+        <a class="article-card cat-${a.category}" href="#/article/${a.id}" style="--cat-color:${c.color}">
+          <div class="art-cover"></div>
+          <div class="art-body">
+            <span class="art-cat">${L(c)}</span>
+            <h3>${L(a.title)}</h3>
+            <p class="art-en">${a.title.en}</p>
+            <p class="art-excerpt">${L(a.excerpt)}</p>
+            <div class="art-meta">
+              <span>⏱ ${a.readTime} min</span>
+              ${a.related && a.related.length ? `<span class="art-related">🧮 ${a.related.length} calcs</span>` : ""}
+            </div>
+          </div>
+        </a>`;
+      }).join("");
+  };
+  document.getElementById("learnSearch").addEventListener("input", render);
+  document.getElementById("learnCat").addEventListener("change", render);
+  render();
+}
+
+function viewArticle(id) {
+  const a = findArticle(id);
+  if (!a) return viewNotFound();
+  const c = ARTICLE_CATS[a.category] || {th:"",en:"",color:"var(--primary-500)"};
+
+  // Render body as sections (markdown-ish: {h, p, list})
+  const renderBody = (sections) => sections.map((s) => {
+    let html = `<h2>${esc(s.h)}</h2>`;
+    if (s.p) html += `<p>${esc(s.p)}</p>`;
+    if (s.list) html += `<ul>${s.list.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`;
+    return html;
+  }).join("");
+
+  // Related calculators cross-link
+  const relatedHTML = a.related && a.related.length ? (() => {
+    const items = a.related.map((fid) => {
+      const r = findFormulaById(fid);
+      return r ? `<a class="related-calc" href="#/vol/${r.v.n}/${fid}">
+        <span class="f-id">${fid}</span>
+        <span>${L(r.f.name)}</span>
+      </a>` : "";
+    }).filter(Boolean).join("");
+    return items ? `
+      <section class="block calc">
+        <h2><span class="ico">${ICONS.calc}</span> เครื่องคำนวณที่เกี่ยวข้อง / Related Calculators</h2>
+        <div class="related-grid">${items}</div>
+      </section>` : "";
+  })() : "";
+
+  // Prev/Next
+  const idx = ARTICLES.findIndex((x) => x.id === id);
+  const prev = ARTICLES[idx - 1];
+  const next = ARTICLES[idx + 1];
+
+  shell(`
+    <a class="back" href="#/learn">${ICONS.back} เรียนรู้</a>
+    <article class="article-page" style="--cat-color:${c.color}">
+      <div class="article-cover" style="background:linear-gradient(135deg, ${c.color}, var(--primary-500))">
+        <span class="art-cover-cat">${L(c)}</span>
+      </div>
+      <div class="article-prose">
+        <h1>${L(a.title)}</h1>
+        <p class="article-en">${a.title.en}</p>
+        <div class="article-meta-row">
+          <span>📅 ${a.date}</span>
+          <span>⏱ ${a.readTime} นาที</span>
+          <span>📂 ${L(c)}</span>
+          ${a.tags && a.tags.length ? `<span class="article-tags">${a.tags.map((t) => `<span class="tag">#${esc(t)}</span>`).join("")}</span>` : ""}
+        </div>
+        <div class="prose">
+          ${renderBody(lang === "en" && a.body.en ? a.body.en : a.body.th)}
+        </div>
+      </div>
+    </article>
+
+    ${relatedHTML}
+
+    <nav class="formula-nav">
+      ${prev ? `<a class="back-btn" href="#/article/${prev.id}">${ICONS.back} <strong>${L(prev.title)}</strong></a>` : `<span></span>`}
+      ${next ? `<a class="next-btn" href="#/article/${next.id}"><strong>${L(next.title)}</strong> ${ICONS.arrow}</a>` : `<span></span>`}
+    </nav>
+  `);
+}
+
 /* ---------- Router ---------- */
 function router() {
   const hash = location.hash.replace(/^#/, "") || "/";
@@ -360,6 +519,8 @@ function router() {
     if (parts.length === 2) return viewVol(parts[1]);
     return viewFormula(parts[1], parts[2]);
   }
+  if (parts[0] === "learn") return viewLearn();
+  if (parts[0] === "article" && parts[1]) return viewArticle(parts[1]);
   if (parts[0] === "glossary") return viewGlossary();
   if (parts[0] === "about") return viewAbout();
   return viewNotFound();
